@@ -1,0 +1,35 @@
+name: Cloudflare Read-Only Access Check
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cloudflare-access-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  access-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN_MISSING"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "CLOUDFLARE_ACCOUNT_ID_MISSING"; exit 1; }
+          echo "CLOUDFLARE_SECRETS_PRESENT"
+      - name: Verify Cloudflare account access (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npx --yes wrangler@4.176.0 whoami
+          npx --yes wrangler@4.176.0 deployments list --name unterkuenfte-am-tegernsee-api --config worker/wrangler.toml
+          npx --yes wrangler@4.176.0 d1 list
