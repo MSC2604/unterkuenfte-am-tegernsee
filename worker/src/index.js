@@ -152,13 +152,11 @@ function safeGalleryImages(value) {
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
-    try { await removeRetiredFeatureData(env); }
-    catch (error) { console.error("Retired feature data cleanup failed:", error); return json({ error: "Datenbankbereinigung konnte nicht abgeschlossen werden." }, 503); }
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
-    // Keep the health check independent of schema migrations so it can distinguish
-    // database connectivity from a failing application query.
+    // Keep the health check independent of cleanup and schema migrations so it
+    // can report basic D1 connectivity even if an application migration fails.
     if (request.method === "GET" && path === "/api/health") {
       try {
         await env.DB.prepare("SELECT 1").first();
@@ -168,6 +166,9 @@ export default {
         return json({ ok: false, database: false, error: "Datenbank nicht erreichbar oder nicht eingerichtet." }, 503);
       }
     }
+
+    try { await removeRetiredFeatureData(env); }
+    catch (error) { console.error("Retired feature data cleanup failed:", error); return json({ error: "Datenbankbereinigung konnte nicht abgeschlossen werden." }, 503); }
 
     if (request.method === "POST" && path === "/api/admin/session-login") {
       let body;
